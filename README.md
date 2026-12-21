@@ -178,6 +178,7 @@ Other OpenAI-compatible endpoints can be configured, but their model and image-r
   ```
 
 - **Check provider health**: `/api/health` requires an auth session when App Store auth is enabled; its text check calls the configured text endpoint. Use it only when you intend a live provider check.
+- The App Store signs `POST /api/sayuna-health` with `APPSTORE_SHARED_SECRET`. It sends a short synthetic text prompt and checks configured image credentials through model metadata and a one-result Pexels search. It never generates or downloads an image. An image check confirms read access only.
 
 ---
 
@@ -251,6 +252,7 @@ The route files currently set these `maxDuration` values; actual execution still
 - `POST /api/download-markdown` ➔ `maxDuration = 30`
 - `POST /api/upload` ➔ `maxDuration = 60`
 - `GET /api/health` ➔ `maxDuration = 30`
+- `POST /api/sayuna-health` ➔ `maxDuration = 30`
 - `POST /api/nasa-images/search` ➔ `maxDuration = 30`
 - `POST /api/nasa-images/select` ➔ `maxDuration = 45`
 - `POST /api/commons-images/search` ➔ `maxDuration = 30`

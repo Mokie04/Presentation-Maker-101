@@ -3,13 +3,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkRoute, checkVercelConfig, isRouteFile, listFiles, toPosix } from './guards';
 
-const exemptions = new Set(['session/route.ts']); // Session bootstraps auth and cannot require an existing session.
+// The session bootstrap creates a session. Machine health checks require an app-specific signature.
+const exemptions = new Set(['session/route.ts', 'sayuna-health/route.ts']);
 
 describe('route policy', () => {
   const root = path.resolve('src/app/api');
   const files = listFiles(root, isRouteFile).map((file) => toPosix(path.relative(root, file)));
 
-  it('assigns every protected HTTP handler directly from the imported defineRoute', () => {
+  it('assigns every session-protected HTTP handler directly from the imported defineRoute', () => {
     const protectedFiles = files.filter((file) => !exemptions.has(file));
     expect(protectedFiles).toHaveLength(11);
     let handlers = 0;
@@ -23,7 +24,7 @@ describe('route policy', () => {
     expect(handlers).toBeGreaterThanOrEqual(protectedFiles.length);
   });
 
-  it('keeps the session exemption and sets maxDuration in every route file', () => {
+  it('keeps the explicit session and machine-auth exemptions and sets maxDuration in every route file', () => {
     expect(files).toEqual(expect.arrayContaining(Array.from(exemptions)));
     const problems = files.flatMap((file) => checkRoute(file, readFileSync(path.join(root, file), 'utf8'), { exempt: exemptions.has(file) }).problems);
     expect(problems, 'Every route file exports its own maxDuration').toEqual([]);

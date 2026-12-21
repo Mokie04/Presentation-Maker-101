@@ -12,6 +12,8 @@ Routes need the same auth-before-parse order, body caps, validation and safe err
 
 Protected handlers use `defineRoute` in `src/lib/api/define-route.ts`. It authenticates before reading the body, caps and parses it, validates a declared Zod input, passes intentional `PublicError` messages, and returns a route-specific fixed message for unexpected errors. The session bootstrap in `src/app/api/session/route.ts` is exempt because it creates the session.
 
+The App Store's machine-only `POST /api/sayuna-health` uses a short-lived HMAC bound to this app instead of a browser session. It reads no body, accepts no user input and sanitizes every provider response. All other protected routes still require `defineRoute`.
+
 ## Consequences
 
 Each route owns its schema, cap and `failureMessage`; provider error text stays in server logs. `tests/architecture/routes-use-define-route.test.ts`, `tests/api/auth-gate.test.ts` and `tests/api/error-sanitization.test.ts` enforce the boundary.

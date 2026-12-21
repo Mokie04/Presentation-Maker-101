@@ -13,15 +13,16 @@ import * as commons from '@/lib/providers/commons-provider';
 
 type Handler = (request: NextRequest) => Promise<NextResponse>;
 const modules = import.meta.glob<Partial<Record<'GET' | 'POST', Handler>>>('/src/app/api/**/route.ts');
-// Session bootstraps auth; every other API route must require it.
+// Session bootstraps auth. Every other API route requires a session or the signed health request.
 const protectedRoutes = Object.entries(modules).filter(([file]) => file !== '/src/app/api/session/route.ts');
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe('discovered API auth gates', () => {
-  it('discovers all 11 protected routes, including both NASA and Commons endpoints', () => {
-    expect(protectedRoutes).toHaveLength(11);
+  it('discovers all 12 protected routes, including the signed health endpoint', () => {
+    expect(protectedRoutes).toHaveLength(12);
     expect(protectedRoutes.map(([file]) => file)).toEqual(expect.arrayContaining([
+      '/src/app/api/sayuna-health/route.ts',
       '/src/app/api/nasa-images/search/route.ts', '/src/app/api/nasa-images/select/route.ts',
       '/src/app/api/commons-images/search/route.ts', '/src/app/api/commons-images/select/route.ts',
     ]));
@@ -58,7 +59,8 @@ describe('discovered API auth gates', () => {
       const form = vi.spyOn(request, 'formData');
       const response = await routeModule[method]!(request);
       expect(response.status).toBe(401);
-      expect(await response.json()).toEqual({ error: 'Authentication required.' });
+      const error = file === '/src/app/api/sayuna-health/route.ts' ? 'Health check unavailable' : 'Authentication required.';
+      expect(await response.json()).toEqual({ error });
       expect(body).not.toHaveBeenCalled(); expect(json).not.toHaveBeenCalled(); expect(form).not.toHaveBeenCalled();
     }
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
