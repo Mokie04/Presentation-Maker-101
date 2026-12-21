@@ -5,6 +5,6 @@ export interface ImageRequest {
 }
 
 export interface ImageProvider {
-  id: 'openai' | 'pexels';
+  id: 'openai' | 'pexels' | 'cloudflare';
   generate(request: ImageRequest): Promise<string>;
 }

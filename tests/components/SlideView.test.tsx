@@ -23,6 +23,31 @@ function show(changes: Partial<SlideData> = {}, index = 1, props: Partial<React.
 }
 
 describe('SlideView', () => {
+  const cloudflare = { source: 'cloudflare', mimeType: 'image/jpeg' } as const;
+  it('gives a widescreen illustration more space without cropping or shrinking short bullets', () => {
+    show({ visualDescription: 'Water molecules', imageMetadata: cloudflare }, 1, { image });
+    const picture = screen.getByRole('img');
+    const text = screen.getByRole('list');
+    expect(picture.className).toContain('object-contain');
+    expect(parseFloat(picture.style.width)).toBeGreaterThan(38);
+    expect((picture.previousElementSibling as HTMLElement).style.borderRadius).toBe('5%');
+    expect(parseFloat(picture.style.left)).toBeGreaterThan(parseFloat(text.style.left) + parseFloat(text.style.width));
+    expect(parseFloat(text.style.fontSize)).toBeCloseTo(CONTENT_LAYOUT.bullets.fontSize / SLIDE_WIDTH_PT * 100);
+  });
+
+  it('keeps the full text column when a wider illustration would crowd the bullets', () => {
+    show({ visualDescription: 'Water molecules', imageMetadata: cloudflare,
+      contentPoints: ['Observe water and record evidence. '.repeat(5).trim()] }, 1, { image });
+    expect(screen.getByRole('list').style.width).toBe(CONTENT_LAYOUT.bulletsWithVisualWidth);
+  });
+
+  it('expands a wide title picture within the subtitle height', () => {
+    show({ imageMetadata: cloudflare }, 0, { image });
+    const picture = screen.getByRole('img');
+    expect(parseFloat(picture.style.width)).toBeGreaterThan(34);
+    expect(parseFloat(picture.style.height)).toBeCloseTo(TITLE_LAYOUT.image.h / SLIDE_HEIGHT * 100);
+  });
+
   it('renders the title layout with points, writers and slide number as real text', () => {
     const { container } = show({}, 0, { originalWriters: 'Teacher Maria' });
     expect(screen.getByText('DISCUSSION')).toBeTruthy();

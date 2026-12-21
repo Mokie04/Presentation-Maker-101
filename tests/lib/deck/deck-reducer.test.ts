@@ -75,6 +75,20 @@ describe('deck loading', () => {
 });
 
 describe('batch images', () => {
+  it('makes a blank slide visual only on selection and ignores late automatic work', () => {
+    const state = run(initialDeckState, { type: 'presentationLoaded', presentation: {
+      ...presentation, slides: presentation.slides.map(s => ({ ...s, visualDescription: '' })),
+    } });
+    const slideId = ids(state)[1];
+    const metadata = { source: 'cloudflare', mimeType: 'image/jpeg' } as const;
+    const next = run(state,
+      { type: 'libraryImageSelected', slideId, base64: '/9j/2Q==', metadata },
+      { type: 'batchImagesResolved', tokens: [token(state, slideId)], images: { 0: 'late' } });
+    expect(toPresentationData(next)?.slides[1]).toMatchObject({ visualDescription: 'Leaves', imageMetadata: metadata });
+    expect(toSlideImages(next)).toEqual({ 1: 'data:image/jpeg;base64,/9j/2Q==' });
+    expect(toPresentationData(next)?.slides[2].visualDescription).toBe('');
+  });
+
   it('attaches batch results by request position', () => {
     const state = loaded();
     const next = run(state, { type: 'batchImagesResolved', tokens: batchTokens(state), images: batchImages });

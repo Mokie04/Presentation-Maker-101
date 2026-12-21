@@ -22,16 +22,17 @@ For the current request flow, module map and extension recipes, read [ARCHITECTU
 
 ### Provider routing
 
-Text generation uses a configurable OpenAI-compatible chat endpoint. Automatic images use an OpenAI-compatible image adapter or Pexels; manual image search and selection use the separate NASA and Wikimedia Commons libraries. Provider credentials stay on the server.
+Text generation uses a configurable OpenAI-compatible chat endpoint. Automatic images use an OpenAI-compatible image adapter or Pexels. Teachers can search NASA, Wikimedia Commons and Pexels or generate a single image with Cloudflare. Provider credentials stay on the server.
 
 ```
 Teacher browser → authenticated Next.js routes → text provider → slide deck
                                              ↘ image provider (AI / Pexels)
-                                             ↘ image library (NASA / Commons)
+                                             ↘ image library (NASA / Commons / Pexels)
+                                             ↘ on-demand generation (Cloudflare Workers AI)
 Slide deck → export payload → PPTX or Markdown route
 ```
 
-The text client validates structured `PresentationData`, allows five explicit retries by default (about 31 seconds of backoff), bounds each attempt to 150 seconds and the overall operation to 270 seconds, and forwards cancellation. The OpenAI-compatible image adapter retries up to three times after the initial attempt; `auto` falls back to Pexels only when `PEXELS_API_KEY` is configured and skips an unconfigured AI key immediately. Pexels search and the NASA/Commons libraries have separate retrieval paths.
+The text client validates structured `PresentationData`, allows five explicit retries by default (about 31 seconds of backoff), bounds each attempt to 150 seconds and the overall operation to 270 seconds, and forwards cancellation. The OpenAI-compatible image adapter retries up to three times after the initial attempt. In `auto` mode, the app falls back to Pexels only when `PEXELS_API_KEY` is configured and skips an unconfigured AI key immediately.
 
 ---
 
@@ -77,6 +78,10 @@ IMAGE_PROVIDER_API_KEY=sk-your-key
 IMAGE_PROVIDER_MODEL=dall-e-3
 PEXELS_API_KEY=
 
+# Optional server settings for Generate with AI
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+
 # Upload file-size check (MB); see the Vercel request limit below
 MAX_FILE_SIZE_MB=4
 ```
@@ -86,7 +91,8 @@ MAX_FILE_SIZE_MB=4
 | `TEXT_PROVIDER_BASE_URL`, `TEXT_PROVIDER_API_KEY`, `TEXT_PROVIDER_MODEL` | Required when the text client is used. |
 | `IMAGE_SOURCE` | `auto` by default; `ai` uses the OpenAI-compatible adapter, `pexels` uses Pexels, and `auto` tries AI then Pexels only if a Pexels key is present. |
 | `IMAGE_PROVIDER_BASE_URL`, `IMAGE_PROVIDER_API_KEY`, `IMAGE_PROVIDER_MODEL`, `IMAGE_PROVIDER_SIZE` | Image adapter defaults are the OpenAI URL, `not-configured` and `dall-e-3`; a usable key is needed for AI image requests. Optional size override defaults to DALL-E 3 1792x1024 / gpt-image 1536x1024 / other models 1024x576. |
-| `PEXELS_API_KEY` | Optional unless using Pexels; also enables fallback in `auto`. |
+| `PEXELS_API_KEY` | Enables [Pexels](https://www.pexels.com/api/documentation/) in Find image and fallback in `auto`. |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Required only for Generate with AI. Use a [Cloudflare token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) scoped to the account with Workers AI Read and Edit. Keep both values server-side. Leave `IMAGE_SOURCE` unchanged. |
 | `MAX_FILE_SIZE_MB` | Positive number, default 4; the upload route applies this file-size check and the upload screen checks the 4 MB default before sending. |
 
 Vercel Functions have a [4.5 MB request-body limit](https://vercel.com/docs/functions/limitations#request-body-size), multipart overhead included. The 4 MB default is chosen to fit under it, and the upload screen explains a rejected file instead of showing platform text. Raising `MAX_FILE_SIZE_MB` above about 4.4 only makes sense when the app is not hosted on Vercel.
@@ -149,7 +155,7 @@ PEXELS_API_KEY=your-pexels-key
 ```
 </details>
 
-Other OpenAI-compatible endpoints can be configured, but their model and image-request compatibility must be verified separately. The AI image adapter currently sends a fixed `1024x576` size, `standard` quality and `b64_json` response format.
+Other OpenAI-compatible endpoints can be configured, but their model and image-request compatibility must be verified separately. The OpenAI-compatible adapter uses the model-specific size above. Cloudflare always uses 1024 × 576.
 
 ### Running Development Server & Tests
 
@@ -209,7 +215,11 @@ The teacher can select a subject; otherwise a keyword classifier supplies one. T
 - Following generation, eligible non-blank visual descriptions use individual requests with a shared concurrency cap of three across sessions.
 - Reset, replacement and unmount cancel the owning loads; image tokens prevent stale results from replacing newer choices.
 - The header reports picture progress and actionable failures; successful completion hides the status. The batch endpoint remains available for compatibility.
-- "Render Visual Concept Image" / "Regenerate AI Graphic" and "Find image" (NASA or Wikimedia Commons) for the selected slide in the settings panel.
+- **Find image** searches NASA, Wikimedia Commons or Pexels. **Use default image source** and **Regenerate with default source** follow `IMAGE_SOURCE`.
+- **Generate with AI** opens Cloudflare AI in the same picker. Review the prompt and remove personal details. **Generate image** sends only the prompt and fixed 1024 × 576 dimensions to [FLUX.2 Klein 4B](https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/). Each submission uses shared account quota, including discarded previews. **Use this image** applies the preview and replaces the previous credit. The edited prompt stays out of the exported metadata.
+- Only `POST /api/generate-image` with `source: "cloudflare"` invokes Cloudflare. Automatic generation, batch requests, retries and fallback never invoke it.
+- PowerPoint keeps the original JPEG or PNG for each included image. When the originals exceed the upload budget, the browser sends smaller previews and restores the originals in the downloaded file. This can increase file size. Exporting uses no extra image quota.
+- Cloudflare and selected Pexels images get more space on title slides and Classic content slides when the text still fits at the same font size. The preview and PowerPoint use the same layout.
 
 ### 5. Interactive Slide Editor
 - **Normal** view: a thumbnail rail, the selected slide on a 16:9 stage and an always-editable settings panel.
@@ -255,6 +265,8 @@ The route files currently set these `maxDuration` values; actual execution still
 - `POST /api/nasa-images/select` ➔ `maxDuration = 45`
 - `POST /api/commons-images/search` ➔ `maxDuration = 30`
 - `POST /api/commons-images/select` ➔ `maxDuration = 30`
+- `POST /api/pexels-images/search` ➔ `maxDuration = 30`
+- `POST /api/pexels-images/select` ➔ `maxDuration = 30`
 - `GET /api/session` ➔ `maxDuration = 10`
 
 Route declarations are the single source; `vercel.json` has no `functions` override; `tests/architecture/routes-use-define-route.test.ts` checks both. Authenticated responses use no-store. Mutating JSON routes require application/json and reject browser-marked cross-site requests. Response headers set nosniff and strict-origin-when-cross-origin. Embedding-origin restrictions remain a product decision; see [ADR 0030](docs/adr/0030-input-hardening.md).

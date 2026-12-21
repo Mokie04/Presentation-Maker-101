@@ -52,7 +52,7 @@ describe('SlidePanel', () => {
   it('uses the shared regeneration controls for the selected id and generating state', () => {
     const handlers = props();
     const { rerender } = render(<SlidePanel {...handlers} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Render Visual Concept Image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use default image source' }));
     expect(handlers.onRegenerateImage).toHaveBeenCalledWith(31, 'A tree');
     rerender(<SlidePanel {...handlers} isGeneratingImage />);
     expect(screen.getByRole('button', { name: 'Rendering Image...' }).hasAttribute('disabled')).toBe(true);

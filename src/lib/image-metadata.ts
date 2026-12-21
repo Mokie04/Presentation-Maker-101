@@ -22,17 +22,17 @@ export const nasaImageMetadataSchema = z.object({
 });
 export type NasaImageMetadata = z.infer<typeof nasaImageMetadataSchema>;
 
-const commonsUrl = (host: string, path: string) => z.string().url().refine((value) => {
+const trustedUrl = (host: string, path: string) => z.string().url().refine((value) => {
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && url.hostname === host && !url.port && !url.username && !url.password &&
       decodeURIComponent(url.pathname).startsWith(path);
   } catch { return false; }
-}, 'Untrusted Commons URL').transform((value) => new URL(value).href);
-export const commonsAssetUrlSchema = commonsUrl('upload.wikimedia.org', '/wikipedia/commons/')
-  .or(commonsUrl('thumb.wikimedia.org', '/wikipedia/commons/thumb/'));
-export const commonsSourceUrlSchema = commonsUrl('commons.wikimedia.org', '/wiki/File:');
-const licenseUrl = commonsUrl('creativecommons.org', '/');
+}, 'Untrusted image source URL').transform((value) => new URL(value).href);
+export const commonsAssetUrlSchema = trustedUrl('upload.wikimedia.org', '/wikipedia/commons/')
+  .or(trustedUrl('thumb.wikimedia.org', '/wikipedia/commons/thumb/'));
+export const commonsSourceUrlSchema = trustedUrl('commons.wikimedia.org', '/wiki/File:');
+const licenseUrl = trustedUrl('creativecommons.org', '/');
 export const commonsImageMetadataSchema = z.object({
   source: z.literal('commons'), fileId: z.number().int().positive(), title: z.string().min(1),
   creator: z.string().optional(), credit: z.string().optional(), attribution: z.string().optional(),
@@ -42,5 +42,21 @@ export const commonsImageMetadataSchema = z.object({
   rendition: z.literal('thumbnail'), mimeType: z.enum(['image/jpeg', 'image/png']),
 });
 export type CommonsImageMetadata = z.infer<typeof commonsImageMetadataSchema>;
-export const imageMetadataSchema = z.discriminatedUnion('source', [nasaImageMetadataSchema, commonsImageMetadataSchema]);
+
+export const pexelsAssetUrlSchema = trustedUrl('images.pexels.com', '/photos/');
+export const pexelsSourceUrlSchema = trustedUrl('www.pexels.com', '/photo/');
+export const pexelsImageMetadataSchema = z.object({
+  source: z.literal('pexels'), photoId: z.number().int().positive(), photographer: z.string().trim().min(1),
+  title: z.string().optional(), sourceUrl: pexelsSourceUrlSchema, previewUrl: pexelsAssetUrlSchema.optional(),
+  assetUrl: pexelsAssetUrlSchema, mimeType: z.enum(['image/jpeg', 'image/png']),
+});
+export type PexelsImageMetadata = z.infer<typeof pexelsImageMetadataSchema>;
+
+// Keep the model credit with the selected image without saving the edited prompt.
+const cloudflareImageMetadataSchema = z.object({
+  source: z.literal('cloudflare'), title: z.string().optional(), mimeType: z.enum(['image/jpeg', 'image/png']),
+});
+export const imageMetadataSchema = z.discriminatedUnion('source', [
+  nasaImageMetadataSchema, commonsImageMetadataSchema, pexelsImageMetadataSchema, cloudflareImageMetadataSchema,
+]);
 export type ImageMetadata = z.infer<typeof imageMetadataSchema>;

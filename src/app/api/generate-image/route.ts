@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { defineRoute } from '@/lib/api';
-import { generateSlideImage } from '@/lib/providers/image-provider';
-import { imageSourceSchema } from '@/lib/schemas/image-request';
+import { generateSlideImage, type GenerateImageOptions } from '@/lib/providers/image-provider';
+import { singleImageSourceSchema } from '@/lib/schemas/image-request';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -21,7 +21,7 @@ const MAX_VARIATION = 1000;
 const inputSchema = z.object({
   prompt: z.string().max(MAX_PROMPT_LENGTH).refine((prompt) => prompt.trim().length > 0, 'must be a non-empty string'),
   slideIndex: z.number().int().min(0).max(MAX_SLIDE_INDEX).optional(),
-  source: imageSourceSchema.optional(),
+  source: singleImageSourceSchema.optional(),
   title: z.string().max(MAX_TITLE_LENGTH).optional(),
   variation: z.number().int().min(MIN_VARIATION).max(MAX_VARIATION).optional(),
 });
@@ -35,11 +35,12 @@ export const POST = defineRoute({
   input: inputSchema,
   maxBodyBytes: MAX_BODY_BYTES,
   errorExtra: (body) => ({ slideIndex: slideIndexOf(body) }),
-  handler: async ({ input }) => {
+  handler: async ({ input, request }) => {
     const { prompt, source, title, variation, slideIndex = 0 } = input;
 
-    const imgOptions: { source?: 'ai' | 'pexels' | 'auto'; title?: string; variation?: number } = {};
+    const imgOptions: GenerateImageOptions = {};
     if (source) imgOptions.source = source;
+    if (source === 'cloudflare') imgOptions.signal = request.signal;
     if (title !== undefined) imgOptions.title = title;
     if (variation !== undefined) imgOptions.variation = variation;
 

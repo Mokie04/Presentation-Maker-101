@@ -1,5 +1,7 @@
 import type OpenAI from 'openai';
 import { getImageProviderConfig, getPexelsConfig } from '@/lib/env';
+import type { SingleImageSource } from '@/lib/schemas/image-request';
+import { createCloudflareImageProvider } from './image/cloudflare';
 import { createOpenAiImageProvider, getImageProviderClient } from './image/openai';
 import { createPexelsImageProvider } from './image/pexels';
 import { resolveImageProviders, generateWithFallback } from './image/compose';
@@ -10,7 +12,8 @@ export interface GenerateImageOptions {
   client?: OpenAI;
   maxRetries?: number;
   backoffMs?: number;
-  source?: 'ai' | 'pexels' | 'auto';
+  source?: SingleImageSource;
+  signal?: AbortSignal;
   title?: string;
   pexelsApiKey?: string;
   /** Picks a different Pexels result on regenerate; 0 is the top result. */
@@ -21,6 +24,10 @@ export async function generateSlideImage(
   visualDescription: string,
   options?: GenerateImageOptions
 ): Promise<string> {
+  // Never add teacher-initiated generation to the automatic provider chain.
+  if (options?.source === 'cloudflare') {
+    return createCloudflareImageProvider(options.signal).generate({ description: visualDescription });
+  }
   const chosenSource = options?.source ?? getImageProviderConfig().source ?? 'auto';
   const hasPexelsKey = Boolean(options?.pexelsApiKey || getPexelsConfig().apiKey);
   const providers = resolveImageProviders(chosenSource, {

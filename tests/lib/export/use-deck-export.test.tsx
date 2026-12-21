@@ -4,6 +4,8 @@ import { act, renderHook } from '@testing-library/react';
 import { useDeckExport } from '@/lib/export/use-deck-export';
 import { downloadBlob } from '@/lib/export/client';
 import { compressImageForExport } from '@/lib/export/compress-image';
+import JSZip from 'jszip';
+import { ONE_PIXEL_PNG } from '../../helpers/images';
 import type { PresentationData } from '@/types/presentation';
 
 vi.mock('@/lib/export/compress-image', () => ({ compressImageForExport: vi.fn(async (value: string) => `${value}-small`) }));
@@ -33,7 +35,7 @@ function setup(data: PresentationData | null = presentationData, slideImages: Re
 }
 
 describe('downloadPptx', () => {
-  it('posts the compressed payload, downloads the file and toggles the flag', async () => {
+  it('posts small originals, downloads the file and toggles the flag', async () => {
     let finish!: (res: Pick<Response, 'ok' | 'blob'>) => void;
     fetchMock.mockReturnValueOnce(new Promise<Pick<Response, 'ok' | 'blob'>>((resolve) => { finish = resolve; }));
     const { result } = setup();
@@ -47,10 +49,28 @@ describe('downloadPptx', () => {
     expect(url).toBe('/api/download-pptx');
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
-    expect(JSON.parse(init.body)).toEqual({ presentationData, slideImages: { 0: '/9j/rain-small' }, session: 'Session 1' });
+    expect(JSON.parse(init.body)).toEqual({ presentationData, slideImages: { 0: '/9j/rain' }, session: 'Session 1' });
     expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'water_cycle_session_1_SayunaAI.pptx');
     expect(result.current.isDownloadingPptx).toBe(false);
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('delivers original pixels even when the server only receives a thumbnail', async () => {
+    const data = { ...presentationData, slides: [{ ...presentationData.slides[0],
+      imageMetadata: { source: 'cloudflare', mimeType: 'image/png' } as const }] };
+    const original = 'iVBORw0KGgoA' + 'A'.repeat(1_500_000);
+    const path = 'ppt/media/image-1-1.png';
+    const zip = new JSZip().file(path, ONE_PIXEL_PNG, { base64: true });
+    vi.mocked(compressImageForExport).mockResolvedValueOnce(ONE_PIXEL_PNG);
+    fetchMock.mockResolvedValueOnce(new Response(await zip.generateAsync({ type: 'arraybuffer' })));
+    const { result } = setup(data, { 0: 'data:image/png;base64,' + original });
+    await act(async () => { await result.current.downloadPptx(); });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).slideImages[0]).toBe(ONE_PIXEL_PNG);
+    expect(onError).not.toHaveBeenCalled();
+    const downloaded = vi.mocked(downloadBlob).mock.calls[0][0];
+    const saved = await JSZip.loadAsync(await downloaded.arrayBuffer());
+    expect((await saved.file(path)!.async('base64')) === original).toBe(true);
   });
 
   it('reports the route error text', async () => {
@@ -58,6 +78,17 @@ describe('downloadPptx', () => {
     const { result } = setup();
     await act(async () => { await result.current.downloadPptx(); });
     expect(onError).toHaveBeenCalledWith('Invalid request: slideImages.0: bad');
+    expect(downloadBlob).not.toHaveBeenCalled();
+  });
+
+  it('never replaces a picture when the returned media differs from the submitted preview', async () => {
+    const data = { ...presentationData, slides: [...presentationData.slides, { ...presentationData.slides[0], slideNumber: 2 }] };
+    const zip = new JSZip().file('ppt/media/image-2-1.png', 'different image');
+    vi.mocked(compressImageForExport).mockResolvedValueOnce(ONE_PIXEL_PNG);
+    fetchMock.mockResolvedValueOnce(new Response(await zip.generateAsync({ type: 'arraybuffer' })));
+    const { result } = setup(data, { 1: 'iVBORw0KGgoA' + 'A'.repeat(1_500_000) });
+    await act(async () => { await result.current.downloadPptx(); });
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('slide 2'));
     expect(downloadBlob).not.toHaveBeenCalled();
   });
 

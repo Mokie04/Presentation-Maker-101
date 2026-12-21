@@ -167,11 +167,18 @@ export function deckReducer(state: DeckState, action: DeckAction): DeckState {
         ...image, status: image.data ? 'ready' : 'failed', error: action.error,
       }));
     case 'libraryImageSelected':
-      return updateImage(state, action.slideId, (image) => ({
-        status: 'ready',
-        data: `data:${action.metadata.mimeType};base64,${action.base64}`,
-        metadata: action.metadata,
-        version: image.version + 1,
+      return updateSlide(state, action.slideId, (slide) => ({
+        ...slide,
+        // A split continuation has no visual slot until the teacher chooses an image.
+        content: slide.content.visualDescription.trim() ? slide.content : {
+          ...slide.content, visualDescription: action.metadata.title?.trim() || slide.content.title.trim() || 'Slide illustration',
+        },
+        image: {
+          status: 'ready',
+          data: `data:${action.metadata.mimeType};base64,${action.base64}`,
+          metadata: action.metadata,
+          version: slide.image.version + 1,
+        },
       }));
   }
 }

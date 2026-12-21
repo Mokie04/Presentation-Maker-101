@@ -7,7 +7,7 @@ process.env.APPSTORE_AUTH_ENABLED = 'false';
 for (const key of Object.keys(process.env)) {
   if (
     key.startsWith('TEXT_PROVIDER_') || key.startsWith('IMAGE_PROVIDER_') ||
-    ['PEXELS_API_KEY', 'IMAGE_SOURCE', 'MAX_FILE_SIZE_MB'].includes(key)
+    ['PEXELS_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'IMAGE_SOURCE', 'MAX_FILE_SIZE_MB'].includes(key)
   ) {
     delete process.env[key];
   }

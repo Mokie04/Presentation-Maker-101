@@ -52,11 +52,10 @@ including whitespace-only input. Markdown uses Unicode only when every character
 in a script run maps; otherwise it keeps readable caret/underscore markup, with
 braces around longer runs. Preview and PPTX continue to share the same segments.
 
-Browser compression in `src/lib/export/compress-image.ts` scans the scaled canvas
-(up to 480 px) for alpha below 255. Preserve PNG for any transparency; opaque
-images use JPEG. When pixel reads are unavailable or throw, paint white and redraw
-before JPEG encoding. Existing fallback size limits and last-slide-first request
-budget trimming remain in force, including for larger PNGs.
+The original 480 px alpha scan has been superseded by the export flow in ADR 0004.
+Browser previews keep each image's format so the browser can restore the original
+bytes without changing PowerPoint relationships. This preserves PNG transparency.
+Existing fallback size limits and last-slide-first request trimming remain in force.
 
 `src/lib/export/build-export-request.ts` records compression omissions (empty or
 failed results) as well as budget omissions, removing their credit metadata from
