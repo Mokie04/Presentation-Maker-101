@@ -1,6 +1,6 @@
 import { getImageProviderConfig, getPexelsConfig, getTextProviderConfig } from '@/lib/env';
 import { getAppStoreAuthConfig } from '@/lib/sessionAuth';
-import { missing, probe, providerHealth, type ProviderCheck } from './providerHealth';
+import { generationPrompt, missing, probe, providerHealth, type ProviderCheck } from './providerHealth';
 
 export const maxDuration = 30;
 
@@ -12,11 +12,11 @@ function checkText() {
   try {
     const { apiKey, baseUrl, model } = getTextProviderConfig();
     if (!configured(apiKey) || !model.trim()) return missing('Text');
-    const limit = /^(gpt-5|o\d)/i.test(model) ? { max_completion_tokens: 32 } : { max_tokens: 16 };
+    const limit = /^(gpt-5|o\d)/i.test(model) ? { max_completion_tokens: 192 } : { max_tokens: 96 };
     return probe('Text', `${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Reply only OK.' }], ...limit }),
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: generationPrompt('teaching slide title') }], ...limit }),
     }, 'chat');
   } catch {
     return missing('Text');

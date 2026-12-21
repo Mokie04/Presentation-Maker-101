@@ -44,7 +44,7 @@ it('checks text, image metadata and Pexels independently with no image creation 
   expect(response.headers.get('cache-control')).toBe('no-store');
   expect(await response.json()).toEqual({
     appId: 4,
-    providers: [{ name: 'Text', status: 'quota' }, { name: 'Image model', status: 'ok' }, { name: 'Pexels', status: 'ok' }],
+    providers: [{ name: 'Text', status: 'quota', detail: 'rate_limit', httpStatus: 429 }, { name: 'Image model', status: 'ok' }, { name: 'Pexels', status: 'ok' }],
   });
   expect(calls.mock.calls.map(([url, init]) => [url, init?.method, new Headers(init?.headers).get('authorization')])).toEqual([
     ['https://text.example.test/v1/chat/completions', 'POST', 'Bearer private-text-key'],
@@ -52,7 +52,7 @@ it('checks text, image metadata and Pexels independently with no image creation 
     ['https://api.pexels.com/v1/search?query=book&per_page=1', 'GET', 'private-pexels-key'],
   ]);
   expect(JSON.parse(String(calls.mock.calls[0][1]?.body))).toEqual({
-    model: 'private-model', messages: [{ role: 'user', content: 'Reply only OK.' }], max_tokens: 16,
+    model: 'private-model', messages: [{ role: 'user', content: 'Write one short teaching slide title about adding 2 and 3. Return only a JSON object with "text" (one sentence) and "answer" (the numeric sum).' }], max_tokens: 96,
   });
 });
 
@@ -61,7 +61,7 @@ it('skips the auto-mode placeholder, still testing Pexels when text is misconfig
   vi.stubEnv('TEXT_PROVIDER_BASE_URL', '');
   vi.mocked(fetch).mockResolvedValue(Response.json({ error: 'private' }, { status: 403 }));
   expect(await (await POST(request())).json()).toEqual({
-    appId: 4, providers: [{ name: 'Text', status: 'missing' }, { name: 'Pexels', status: 'rejected' }],
+    appId: 4, providers: [{ name: 'Text', status: 'missing' }, { name: 'Pexels', status: 'rejected', detail: 'permission', httpStatus: 403 }],
   });
   expect(fetch).toHaveBeenCalledTimes(1);
 });
