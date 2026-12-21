@@ -1,11 +1,11 @@
 import type { z } from 'zod';
 import type { ImageMetadata } from '@/lib/image-metadata';
 import type { ImageSourceLabel } from '@/lib/image-credit';
-import type { ImageCandidate, ImageSource } from './types';
+import type { ImageCandidate } from './types';
 
 /** Server-side adapter; its schema determines the validated input accepted by select. */
 export interface ImageLibrary<Schema extends z.ZodType = z.ZodType> {
-  source: ImageSource;
+  source: ImageCandidate['source'];
   label: ImageSourceLabel;
   failureMessages: { search: string; select: string };
   selectInputSchema: Schema;

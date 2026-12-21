@@ -11,7 +11,7 @@ describe('route policy', () => {
 
   it('assigns every protected HTTP handler directly from the imported defineRoute', () => {
     const protectedFiles = files.filter((file) => !exemptions.has(file));
-    expect(protectedFiles).toHaveLength(11);
+    expect(protectedFiles).toHaveLength(13);
     let handlers = 0;
     const problems: string[] = [];
     for (const file of protectedFiles) {

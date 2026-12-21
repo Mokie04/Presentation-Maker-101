@@ -4,7 +4,7 @@
  */
 export const FAILED_IMAGE = 'failed';
 
-/** One slide image in base64 characters; the client compresses to a 480px JPEG first. */
+/** Per-image base64 limit for the export request. Larger originals stay in the browser. */
 export const MAX_SLIDE_IMAGE_CHARS = 1_500_000;
 
 const DATA_URL_PREFIX = /^data:image\/[a-z]+;base64,/;

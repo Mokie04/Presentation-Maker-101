@@ -35,7 +35,7 @@ export interface PexelsFetchOptions {
 /** Results fetched per search so a regenerate can pick a different photo. Pexels ranks them the same either way. */
 export const PEXELS_RESULTS_PER_PAGE = 15;
 
-function searchEndpoint(query: string): string {
+export function pexelsSearchEndpoint(query: string): string {
   return `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${PEXELS_RESULTS_PER_PAGE}&orientation=landscape`;
 }
 
@@ -103,7 +103,7 @@ export async function searchPexelsPhoto(
   }
 
   const customFetch = options?.fetchFn ?? fetch;
-  const response = await customFetch(searchEndpoint(query), {
+  const response = await customFetch(pexelsSearchEndpoint(query), {
     headers: {
       Authorization: apiKey,
     },
@@ -124,7 +124,7 @@ export async function searchPexelsPhoto(
   const parts = query.split(' ');
   if (parts.length > 2) {
     const broaderQuery = parts.slice(0, 2).join(' ');
-    const fallbackRes = await customFetch(searchEndpoint(broaderQuery), {
+    const fallbackRes = await customFetch(pexelsSearchEndpoint(broaderQuery), {
       headers: { Authorization: apiKey },
     });
     if (fallbackRes.ok) {

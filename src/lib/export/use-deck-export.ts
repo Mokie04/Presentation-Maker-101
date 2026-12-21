@@ -29,7 +29,7 @@ export function useDeckExport({ presentationData, slideImages, session, themeId,
     const filename = exportFilename({ topic: presentationData.topic, session, suffix: 'SayunaAI.pptx' });
 
     try {
-      const { body, droppedImageIndexes } = await buildPptxExportRequest(
+      const { body, droppedImageIndexes, replacements } = await buildPptxExportRequest(
         { presentationData, slideImages, session, themeId },
         { compress: compressImageForExport }
       );
@@ -44,7 +44,12 @@ export function useDeckExport({ presentationData, slideImages, session, themeId,
         throw new Error(await readErrorMessage(res, 'Failed to download PowerPoint.'));
       }
 
-      downloadBlob(await res.blob(), filename);
+      let file = await res.blob();
+      if (replacements.length) {
+        const { restorePptxImages } = await import('./restore-pptx-images');
+        file = await restorePptxImages(file, replacements);
+      }
+      downloadBlob(file, filename);
       if (droppedImageIndexes.length) {
         const slides = droppedImageIndexes.map((index) => index + 1).sort((a, b) => a - b);
         const slideList = slides.length === 1 ? String(slides[0]) : `${slides.slice(0, -1).join(', ')} and ${slides.at(-1)}`;

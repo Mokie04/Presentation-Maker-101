@@ -70,7 +70,7 @@ describe('workspace slide deletion', () => {
     await openWorkspace();
     await finishBatch();
     selectSlideTitled('Flowers');
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate AI Graphic' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate with default source' }));
     selectSlideTitled('Leaves');
     fireEvent.click(screen.getByRole('button', { name: 'Delete Slide' }));
     // Deleting Leaves selects its neighbour, the shifted Flowers slide.
@@ -104,7 +104,7 @@ describe('workspace slide deletion', () => {
     await openWorkspace();
     await finishBatch();
     selectSlideTitled('Flowers');
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate AI Graphic' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate with default source' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete Slide' }));
     // Leaves is now selected, so the new slide lands at Flowers' old index 2.
     fireEvent.click(screen.getByRole('button', { name: '+ Add Slide' }));
@@ -124,7 +124,7 @@ describe('workspace regeneration failure', () => {
     await openWorkspace();
     await finishBatch();
     selectSlideTitled('Leaves');
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate AI Graphic' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate with default source' }));
     await act(async () => {
       single.resolve(Response.json({ error: 'Invalid size 1024x576 for model', slideIndex: 1 }, { status: 500 }));
     });
@@ -134,7 +134,7 @@ describe('workspace regeneration failure', () => {
     // Every slide can still regenerate: no loading flag is left behind.
     for (const title of ['Roots', 'Leaves', 'Flowers']) {
       selectSlideTitled(title);
-      expect(screen.getByRole('button', { name: 'Regenerate AI Graphic' }).hasAttribute('disabled')).toBe(false);
+      expect(screen.getByRole('button', { name: 'Regenerate with default source' }).hasAttribute('disabled')).toBe(false);
     }
     consoleError.mockRestore();
   });

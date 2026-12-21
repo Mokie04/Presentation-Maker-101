@@ -23,7 +23,7 @@ describe('SlideImageControls', () => {
     const onRegenerateImage = vi.fn();
     render(<SlideImageControls slide={slide} slideId={17} onRegenerateImage={onRegenerateImage} />);
     expect(screen.getByText(/Roots in soil/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Render Visual Concept Image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use default image source' }));
     expect(onRegenerateImage).toHaveBeenCalledWith(17, 'Roots in soil');
   });
 
@@ -32,7 +32,7 @@ describe('SlideImageControls', () => {
     render(<SlideImageControls slide={slide} slideId={17} slideImage="image-data" onRegenerateImage={onRegenerateImage} />);
     expect(screen.getByRole('img', { name: 'Roots' }).getAttribute('src')).toBe('data:image/png;base64,image-data');
     expect(screen.getByText('Generated live')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate AI Graphic' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate with default source' }));
     expect(onRegenerateImage).toHaveBeenCalledWith(17, 'Roots in soil');
   });
 
@@ -40,6 +40,11 @@ describe('SlideImageControls', () => {
     render(<SlideImageControls slide={slide} slideId={17} isGeneratingImage imageError="secret provider error" onRegenerateImage={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Rendering Image...' }).hasAttribute('disabled')).toBe(true);
     expect(screen.queryByText(/failed|secret provider error/)).toBeNull();
+  });
+
+  it('offers the Regenerate action suggested by the automatic picture failure notice', () => {
+    render(<SlideImageControls slide={slide} slideId={17} slideImage="failed" onRegenerateImage={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Regenerate with default source' })).toBeTruthy();
   });
 
   it.each([
@@ -98,7 +103,7 @@ describe('SlideImageControls', () => {
     const { rerender } = render(<SlideImageControls slide={slide} slideId={17} slideImage="image-data" onRegenerateImage={vi.fn()} />);
     expect(screen.queryByText(/failed\./)).toBeNull();
     rerender(<SlideImageControls slide={slide} slideId={17} slideImage="image-data" imageError="quota exceeded" onRegenerateImage={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Regenerate AI Graphic' }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Regenerate with default source' }).hasAttribute('disabled')).toBe(false);
   });
 
   it.each<[string, ImageMetadata]>([

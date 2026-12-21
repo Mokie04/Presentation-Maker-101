@@ -1,17 +1,29 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import { IMAGE_LIBRARIES, MAX_DISPLAYED_CANDIDATES, candidateId, selectRequestBody, type ImageCandidate, type ImageSource } from '@/lib/image-library/types';
-import { imageCreditText } from '@/lib/image-credit';
+import { imageCreditText, imageSourceLabel } from '@/lib/image-credit';
 import { imageMetadataSchema, type ImageMetadata } from '@/lib/image-metadata';
+import { hasWireImageFormat, isUsableImage, sniffImageMime, toDataUrl } from '@/lib/slide-image';
 
-export function ImageLibraryPicker({ title, onSelect, onCancel }: {
+function cloudflareError(status?: number) {
+  if (status === 429) return 'Cloudflare is busy or has reached its limit. Try later or choose another source.';
+  if (status === 503) return 'Cloudflare is unavailable. Choose another image source.';
+  if (status === 401) return 'Your session expired. Reopen Presentation Maker to continue.';
+  return 'Could not generate an image. Try a different prompt or image source.';
+}
+
+export function ImageLibraryPicker({ title, visualDescription, initialSource = 'nasa', onSelect, onCancel }: {
   title: string;
+  visualDescription?: string;
+  initialSource?: ImageSource;
   onSelect: (base64: string, metadata: ImageMetadata) => void;
   onCancel: () => void;
 }) {
-  const [source, setSource] = useState<ImageSource>('nasa');
+  const [source, setSource] = useState<ImageSource>(initialSource);
+  const [prompt, setPrompt] = useState(() => (visualDescription?.trim() || title).slice(0, 4000));
+  const [preview, setPreview] = useState('');
   const [commonsRetrySeconds, setCommonsRetrySeconds] = useState(0);
-  const { label, basePath } = IMAGE_LIBRARIES[source];
+  const label = imageSourceLabel(source);
   const limited = source === 'commons' && commonsRetrySeconds > 0;
   const [query, setQuery] = useState(title);
   const [candidates, setCandidates] = useState<ImageCandidate[] | null>(null);
@@ -37,6 +49,10 @@ export function ImageLibraryPicker({ title, onSelect, onCancel }: {
     try {
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body), signal: controller.signal });
+      if (source === 'cloudflare' && !response.ok) {
+        if (!controller.signal.aborted) setError(cloudflareError(response.status));
+        return;
+      }
       const data = await response.json();
       if (!response.ok) {
         if (!controller.signal.aborted && source === 'commons' && response.status === 429) {
@@ -46,11 +62,68 @@ export function ImageLibraryPicker({ title, onSelect, onCancel }: {
       }
       if (!controller.signal.aborted) consume(data);
     } catch (err) {
-      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : `${label} request failed.`);
+      if (!controller.signal.aborted) setError(source === 'cloudflare' ? cloudflareError()
+        : err instanceof Error ? err.message : `${label} request failed.`);
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
   };
+  const sourcePicker = (
+    <label className="block text-xs font-bold text-slate-700">
+      Image source
+      <select value={source} onChange={(e) => {
+        request.current?.abort(); setSource(e.target.value as ImageSource);
+        setCandidates(null); setPreview(''); setError(''); setBusy(false); setUnavailableOpen(null);
+      }} className="mt-1 block w-full p-2 border border-slate-500 rounded-lg bg-white">
+        <option value="nasa">NASA</option><option value="commons">Wikimedia Commons</option>
+        <option value="pexels">Pexels</option><option value="cloudflare">Cloudflare AI</option>
+      </select>
+    </label>
+  );
+
+  if (source === 'cloudflare') {
+    return (
+      <section aria-label="Cloudflare image generation" className="p-3 bg-sky-50 border border-sky-200 rounded-xl space-y-3">
+        {sourcePicker}
+        <p className="text-xs text-slate-600">1024 × 576 · Each generation uses shared Cloudflare quota, even if you discard it.</p>
+        {preview ? (
+          <div className="space-y-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={toDataUrl(preview)} alt="Cloudflare preview" className="w-full aspect-video rounded-lg object-contain" />
+            <button type="button" autoFocus onClick={() => onSelect(preview, { source, mimeType: sniffImageMime(preview) })}
+              className="w-full px-3 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-lg text-xs font-bold">Use this image</button>
+            <button type="button" onClick={() => setPreview('')} className="text-xs font-bold text-sky-800 underline">Edit prompt</button>
+          </div>
+        ) : (
+          <form onSubmit={event => {
+            event.preventDefault();
+            if (busy || !prompt.trim()) return;
+            void run('/api/generate-image', { source, prompt: prompt.trim() }, data => {
+              const image = data.base64;
+              if (typeof image !== 'string' || !isUsableImage(image) || !hasWireImageFormat(image)) throw new Error();
+              setPreview(image);
+            });
+          }} className="space-y-2">
+            <label className="block text-xs font-bold text-slate-700">
+              Image prompt
+              <textarea autoFocus rows={4} value={prompt} maxLength={4000} disabled={busy}
+                onChange={event => setPrompt(event.target.value)}
+                className="mt-1 block w-full p-2 border border-slate-500 rounded-lg text-sm font-normal" />
+            </label>
+            <p className="text-xs text-slate-600">Only this prompt goes to Cloudflare. Leave out student names and personal details.</p>
+            <button type="submit" disabled={busy || !prompt.trim()}
+              className="w-full px-3 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-lg text-xs font-bold disabled:opacity-50">
+              {busy ? 'Generating…' : 'Generate image'}
+            </button>
+          </form>
+        )}
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+        <button type="button" onClick={cancel} aria-label="Cancel Cloudflare picker" className="text-xs font-bold text-slate-600">Cancel</button>
+      </section>
+    );
+  }
+
+  const { basePath } = IMAGE_LIBRARIES[source];
   const usable = candidates?.filter((candidate) => candidate.selectable) ?? [];
   const unavailable = candidates?.filter((candidate) => !candidate.selectable) ?? [];
   const showUnavailable = unavailableOpen ?? usable.length === 0;
@@ -58,15 +131,9 @@ export function ImageLibraryPicker({ title, onSelect, onCancel }: {
   const results = (count: number) => (count === 1 ? '1 result is' : `${count} results are`);
   return (
     <section aria-label={`${label} image search`} className="p-3 bg-sky-50 border border-sky-200 rounded-xl space-y-3">
-      <label className="block text-xs font-bold text-slate-700">
-        Image source
-        <select value={source} onChange={(e) => {
-          request.current?.abort(); setSource(e.target.value as ImageSource);
-          setCandidates(null); setError(''); setBusy(false); setUnavailableOpen(null);
-        }} className="ml-2 p-2 border border-slate-500 rounded-lg bg-white">
-          <option value="nasa">NASA</option><option value="commons">Wikimedia Commons</option>
-        </select>
-      </label>
+      {sourcePicker}
+      {source === 'pexels' && <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer"
+        className="block text-xs text-sky-800 underline">Photos provided by Pexels</a>}
       <form onSubmit={(event) => {
         event.preventDefault(); setCandidates(null); setUnavailableOpen(null);
         void run(`${basePath}/search`, { query }, (data) => {
@@ -110,7 +177,7 @@ export function ImageLibraryPicker({ title, onSelect, onCancel }: {
           {candidate.source === 'nasa' && candidate.center && <p className="text-xs text-slate-600">Publishing center: {candidate.center}</p>}
           {candidate.source === 'commons' && candidate.licenseUrl && <a href={candidate.licenseUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-sky-700 underline">License details</a>}
           {candidate.source === 'commons' && candidate.unavailableReason && <p className="text-xs text-slate-600">{candidate.unavailableReason}</p>}
-          {candidate.description && <details className="text-xs text-slate-600"><summary>Source description</summary><p className="whitespace-pre-wrap">{candidate.description}</p></details>}
+          {'description' in candidate && candidate.description && <details className="text-xs text-slate-600"><summary>Source description</summary><p className="whitespace-pre-wrap">{candidate.description}</p></details>}
           {candidate.sourceUrl && <a href={candidate.sourceUrl} target="_blank" rel="noopener noreferrer" className="block text-xs text-sky-700 underline">{label} source</a>}
           {candidate.source === 'commons' && candidate.licenseKind === 'cc-by-sa' && (
             <p className="text-xs text-slate-600">ShareAlike: the copy in your deck is an adapted copy and stays under the same license.</p>

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { nasaLibrary } from '@/lib/image-library/nasa';
 import { commonsLibrary } from '@/lib/image-library/commons';
+import { pexelsLibrary } from '@/lib/image-library/pexels';
 import type { ImageLibrary } from '@/lib/image-library/library';
 import { searchDefinition, selectDefinition } from '@/lib/image-library/route-definitions';
 
-const libraries: ImageLibrary[] = [nasaLibrary, commonsLibrary];
+const libraries: ImageLibrary[] = [nasaLibrary, commonsLibrary, pexelsLibrary];
 describe.each(libraries)('$label shared route definitions', (library) => {
   it.each(['search', 'select'] as const)('preserves the common %s route policy', (operation) => {
     const definition = operation === 'search' ? searchDefinition(library) : selectDefinition(library);

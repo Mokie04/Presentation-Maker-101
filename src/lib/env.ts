@@ -21,6 +21,11 @@ const pexelsSchema = z.object({
   PEXELS_API_KEY: z.string().optional(),
 });
 
+const cloudflareSchema = z.object({
+  CLOUDFLARE_ACCOUNT_ID: z.string().trim().regex(/^[a-f0-9]{32}$/i),
+  CLOUDFLARE_API_TOKEN: z.string().trim().min(1),
+});
+
 const appSchema = z.object({
   MAX_FILE_SIZE_MB: z.coerce.number().positive().default(DEFAULT_MAX_UPLOAD_MB),
 });
@@ -89,6 +94,13 @@ export function getImageProviderConfig() {
 
 export function getPexelsConfig() {
   return pexelsConfig ??= readPexelsConfig(process.env);
+}
+
+/** Optional, read only when a teacher submits a Cloudflare prompt. */
+export function getCloudflareConfig() {
+  const result = cloudflareSchema.safeParse(process.env);
+  if (!result.success) return null;
+  return { accountId: result.data.CLOUDFLARE_ACCOUNT_ID, apiToken: result.data.CLOUDFLARE_API_TOKEN };
 }
 
 export function getAppConfig() {

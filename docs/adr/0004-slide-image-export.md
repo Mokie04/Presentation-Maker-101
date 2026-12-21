@@ -10,7 +10,9 @@ The UI needs to carry generated or selected images into PPTX without overrunning
 
 ## Decision
 
-`src/lib/slide-image.ts` defines usable image values and the legacy `'failed'` wire sentinel. `buildPptxExportRequest` in `src/lib/export/build-export-request.ts` compresses usable images, then drops images from the last slide backward until the request fits `CLIENT_EXPORT_BUDGET_CHARS` (3.5 MiB of JSON characters). Dropping an image also removes its metadata credit from that request.
+`src/lib/slide-image.ts` defines usable image values and the legacy `'failed'` wire sentinel. `buildPptxExportRequest` budgets 3.5 MiB of UTF-8 JSON. It reserves space for same-format previews and includes original JPEGs and PNGs where they fit the request and per-image limits. If previews alone exceed the budget, it drops images and their credits from the last slide backward.
+
+For every rendered preview, the browser checks the corresponding PowerPoint media entry against the submitted bytes before replacing it with the original. A mismatch stops the download. This keeps the server-generated layout, relationships and credits intact. The downloaded file can exceed the server response limit because the browser adds the larger images locally.
 
 ## Consequences
 

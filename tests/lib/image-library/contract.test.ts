@@ -97,3 +97,11 @@ it('preserves an unavailable Commons candidate instead of enabling it', async ()
   vi.mocked(commons.searchCommonsImages).mockResolvedValue([{ ...commonsCandidate, selectable: false, unavailableReason: 'License is unsupported.' }]);
   expect(await commonsLibrary.search('earth')).toEqual([{ ...commonsCandidate, selectable: false, unavailableReason: 'License is unsupported.' }]);
 });
+
+it('only sends the photo ID back to the Pexels adapter', () => {
+  const photo = { source: 'pexels', selectable: true, photoId: 42, photographer: 'Ana Cruz',
+    sourceUrl: 'https://www.pexels.com/photo/plant-42/' } as const;
+  expect(candidateId(photo)).toBe(42);
+  expect(selectRequestBody(photo)).toEqual({ photoId: 42 });
+  expect(IMAGE_LIBRARIES.pexels).toEqual({ label: 'Pexels', basePath: '/api/pexels-images' });
+});

@@ -83,7 +83,7 @@ describe('manual NASA picker with mocked responses', () => {
     const exportCall = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/download-markdown');
     expect(JSON.parse(String(exportCall?.[1]?.body)).presentationData.slides[1].imageMetadata.creator).toBe('Original artist');
     selectSlideTitled('Flowers');
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Regenerate AI Graphic' })); await act(async () => {});
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Regenerate with default source' })); await act(async () => {});
     expect(panelImageSrc('Flowers')).toContain('new-ai');
     expect(screen.queryByText('Creator: Original artist; License: CC BY 4.0')).toBeNull();
   });
@@ -203,7 +203,7 @@ describe('manual NASA picker with mocked responses', () => {
   });
   it('ignores an already-running single AI response after a manual NASA selection', async () => {
     ai = deferred(); await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate AI Graphic' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate with default source' }));
     await pick(); fireEvent.click(screen.getByRole('button', { name: 'Use this image' })); await finish();
     await act(async () => { ai!.resolve(Response.json({ base64: 'late-single-ai' })); });
     expect(rootsImage()).toContain('/9j/2Q==');
@@ -214,7 +214,7 @@ describe('manual NASA picker with mocked responses', () => {
     await act(async () => { batch!.resolve(Response.json({ images: { 0: 'late-ai' } })); });
     expect(rootsImage()).toContain('/9j/2Q==');
     expect(within(panel()).getByText(/Jane/)).toBeTruthy();
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Regenerate AI Graphic' }));
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Regenerate with default source' }));
     await act(async () => {});
     expect(rootsImage()).toContain('new-ai');
     expect(within(panel()).queryByText(/Jane/)).toBeNull();

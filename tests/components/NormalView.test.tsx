@@ -107,7 +107,7 @@ describe('Normal workspace', () => {
 
   it('shows regeneration state and the resolved selected image on stage', async () => {
     await openWorkspace(); selectSlide(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Render Visual Concept Image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use default image source' }));
     expect(screen.getByRole('button', { name: 'Rendering Image...' }).hasAttribute('disabled')).toBe(true);
     await act(async () => { single.resolve(Response.json({ base64: 'new-leaves-image' })); });
     expect(within(stage()).getByRole('img').getAttribute('src')).toContain('new-leaves-image');

@@ -19,11 +19,12 @@ const protectedRoutes = Object.entries(modules).filter(([file]) => file !== '/sr
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe('discovered API auth gates', () => {
-  it('discovers all 11 protected routes, including both NASA and Commons endpoints', () => {
-    expect(protectedRoutes).toHaveLength(11);
+  it('discovers all protected routes, including each image library endpoint', () => {
+    expect(protectedRoutes).toHaveLength(13);
     expect(protectedRoutes.map(([file]) => file)).toEqual(expect.arrayContaining([
       '/src/app/api/nasa-images/search/route.ts', '/src/app/api/nasa-images/select/route.ts',
       '/src/app/api/commons-images/search/route.ts', '/src/app/api/commons-images/select/route.ts',
+      '/src/app/api/pexels-images/search/route.ts', '/src/app/api/pexels-images/select/route.ts',
     ]));
   });
 
@@ -33,6 +34,7 @@ describe('discovered API auth gates', () => {
     vi.stubEnv('APPSTORE_SHARED_SECRET', 'test-shared-secret');
     const unexpected = () => { throw new Error('Unexpected downstream work before authentication'); };
     const spies = [
+      vi.spyOn(globalThis, 'fetch').mockImplementation(unexpected),
       vi.spyOn(textProvider, 'generateSlideContent').mockImplementation(unexpected),
       vi.spyOn(imageProvider, 'generateSlideImage').mockImplementation(unexpected),
       vi.spyOn(imageBatch, 'processBatchImages').mockImplementation(unexpected),

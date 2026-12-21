@@ -1,6 +1,6 @@
 import { addDecorations } from './decoration-pptx';
 import { assertValidDecorations, decorationsForSlide } from '@/lib/themes/decoration';
-import { fitSlide, titlePointSize } from '@/lib/slide-fit';
+import { fitSlideLayout, titlePointSize } from '@/lib/slide-fit';
 import PptxGenJS from 'pptxgenjs';
 import JSZip from 'jszip';
 import imageSize from 'image-size';
@@ -80,7 +80,7 @@ export function createPresentationPptx(
   slideImages?: Record<number, string>,
   theme: SlideTheme = DEFAULT_THEME
 ): PptxGenJS {
-  const { title: TITLE_LAYOUT, content: contentLayout, credit: CREDIT_LAYOUT, counter: SLIDE_COUNTER } = theme.layout;
+  const { credit: CREDIT_LAYOUT, counter: SLIDE_COUNTER } = theme.layout;
   const palette = theme.palette;
   const fontFace = theme.typography.exportFace;
   assertValidDecorations(theme);
@@ -101,7 +101,8 @@ export function createPresentationPptx(
   slides.forEach((slide, idx) => {
     const slideObj = pptx.addSlide();
     addDecorations(slideObj, decorationsForSlide(theme, slide, idx, 'behind'));
-    const fit = fitSlide(slide, idx, presentationData.originalWriters, theme);
+    const { layout, fit, cardRadius } = fitSlideLayout(slide, idx, presentationData.originalWriters, theme);
+    const { title: TITLE_LAYOUT, content: contentLayout } = layout;
 
     if (slide.imageMetadata) {
       const credit = describeImageCredit(slide.imageMetadata);
@@ -250,16 +251,14 @@ export function createPresentationPptx(
       const imageData = slideImages ? slideImages[idx] : undefined;
       const rotate = theme.shape.pictureRotation ?? 0;
 
-      // Always draw a handsome rounded card background container (w: 33% <= 40% of slide space)
-      // Classic uses DrawingML's native roundRect radius: omit an override to
-      // preserve its exact XML. Other percentages map to inches of the shorter side.
-      const radius = parseFloat(theme.shape.visualCornerRadius) / 100;
+      // Omit the default DrawingML radius. Other percentages use the shorter side.
+      const radius = parseFloat(cardRadius) / 100;
       const cardWidth = typeof contentLayout.visualCard.w === 'number' ? contentLayout.visualCard.w
         : parseFloat(contentLayout.visualCard.w) * SLIDE_WIDTH / 100;
       slideObj.addShape(radius === 0 ? pptx.ShapeType.rect : pptx.ShapeType.roundRect, {
         ...contentLayout.visualCard,
         ...(rotate && { rotate }),
-        ...(theme.shape.visualCornerRadius !== CONTENT_LAYOUT.visualCornerRadius && radius > 0
+        ...(cardRadius !== CONTENT_LAYOUT.visualCornerRadius && radius > 0
           && { rectRadius: radius * Math.min(cardWidth, contentLayout.visualCard.h) }),
         fill: { color: palette.cardBackground },
         line: { color: palette.cardBorder, width: theme.shape.visualBorderWidth },

@@ -10,7 +10,7 @@ import {
   hasVisual, slideLayoutFor, type SlideBox, type SlideCoordinate,
 } from '@/lib/slide-theme';
 import { DEFAULT_THEME, DEFAULT_THEME_ID, type SlideTheme } from '@/lib/themes';
-import { fitSlide, titleSlidePoints, titlePointSize } from '@/lib/slide-fit';
+import { fitSlideLayout, titleSlidePoints, titlePointSize } from '@/lib/slide-fit';
 import { DecorationLayer } from './DecorationLayer';
 import { assertValidDecorations, decorationsForSlide } from '@/lib/themes/decoration';
 import { FormattedFormula } from './FormattedFormula';
@@ -54,7 +54,8 @@ function textStyle(box: SlideBox & { fontSize?: number }): CSSProperties {
 
 /** A passive slide preview. Phase 1 deliberately leaves it unwired from the workspace. */
 export function SlideView({ slide, index, total, image, originalWriters, variant = 'full', renderTitle, renderPoint, theme = DEFAULT_THEME }: SlideViewProps) {
-  const { title: TITLE_LAYOUT, content: CONTENT_LAYOUT, credit: CREDIT_LAYOUT, counter: SLIDE_COUNTER } = theme.layout;
+  const { layout: slideLayout, fit, cardRadius } = fitSlideLayout(slide, index, originalWriters, theme);
+  const { title: TITLE_LAYOUT, content: CONTENT_LAYOUT, credit: CREDIT_LAYOUT, counter: SLIDE_COUNTER } = slideLayout;
   if (theme.decorations?.length) assertValidDecorations(theme);
   const behind = decorationsForSlide(theme, slide, index, 'behind');
   const front = decorationsForSlide(theme, slide, index, 'front');
@@ -68,7 +69,6 @@ export function SlideView({ slide, index, total, image, originalWriters, variant
   const showImage = usableImage && (titleLayout ? Boolean(slide.imageMetadata) : visual);
   const credit = slide.imageMetadata ? describeImageCredit(slide.imageMetadata) : undefined;
   const points = titleLayout ? titleSlidePoints(slide, originalWriters) : slide.contentPoints || [];
-  const fit = fitSlide(slide, index, originalWriters, theme);
   const overflowStyle = (fits: boolean): CSSProperties => fits ? {} : {
     justifyContent: 'flex-start', overflowY: variant === 'full' ? 'auto' : 'hidden',
   };
@@ -133,13 +133,13 @@ export function SlideView({ slide, index, total, image, originalWriters, variant
       {visual && <div aria-hidden="true" style={{
         ...boxStyle(CONTENT_LAYOUT.visualCard), backgroundColor: `#${palette.cardBackground}`,
         border: `${typeSize(theme.shape.visualBorderWidth)} solid #${palette.cardBorder}`,
-        borderRadius: theme.shape.visualCornerRadius, ...pictureTransform,
+        borderRadius: cardRadius, ...pictureTransform,
       }} />}
       {showImage ? (
         // Inline base64 images mirror the SlideImageControls image contract.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={toDataUrl(image!)} alt={slide.visualDescription || slide.title}
-          className={slide.imageMetadata?.source === 'commons' ? 'object-contain' : 'object-cover'}
+          className={slide.imageMetadata && slide.imageMetadata.source !== 'nasa' ? 'object-contain' : 'object-cover'}
           style={{ ...boxStyle(imageBox), ...pictureTransform }} />
       ) : visual && (
         <p style={{ ...textStyle(CONTENT_LAYOUT.placeholder), ...pictureTransform, color: `#${palette.primary}`, fontStyle: 'italic', textAlign: 'center' }}>

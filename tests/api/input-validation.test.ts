@@ -38,6 +38,7 @@ describe('generate-images input', () => {
   it.each([
     ['more than 100 slides', { slides: Array.from({ length: 101 }, (_, i) => batchSlide(i)) }, /slides/],
     ['an unknown source', { slides: [batchSlide(0)], source: 'midjourney' }, /source/],
+    ['manual Cloudflare generation', { slides: [batchSlide(0)], source: 'cloudflare' }, /source/],
     ['a slideIndex above 999', { slides: [batchSlide(1000)] }, /slides\.0\.slideIndex/],
     ['an over-long visualDescription', { slides: [{ ...batchSlide(0), visualDescription: 'v'.repeat(4001) }] }, /visualDescription/],
   ])('rejects %s', async (_, body, pattern) => {

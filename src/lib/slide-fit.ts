@@ -112,6 +112,31 @@ export function fitSlide(slide: SlideData, index: number, originalWriters?: stri
 
 export interface SlideOverflow { title: boolean; body: boolean; any: boolean }
 
+/** Give landscape pictures more space only if the existing text still fits at the same size.
+ * Chalkboard and Paper Notebook have fixed decorations around their content pictures. */
+export function fitSlideLayout(slide: SlideData, index: number, originalWriters: string | undefined, theme: SlideTheme) {
+  const normal = { layout: theme.layout, fit: fitSlide(slide, index, originalWriters, theme), cardRadius: theme.shape.visualCornerRadius };
+  const source = slide.imageMetadata?.source;
+  if ((source !== 'cloudflare' && source !== 'pexels') || !normal.fit.body.fits) return normal;
+  const title = slideLayoutFor(index) === 'title';
+  if (!title && (!hasVisual(slide) || theme.decorations?.some(d => d.when.needsVisual))) return normal;
+
+  let layout = theme.layout;
+  if (title) {
+    const box = layout.title.image;
+    const width = box.h * 16 / 9;
+    layout = { ...layout, title: { ...layout.title, pointsWithImageWidth: '51%',
+      image: { ...box, x: box.x + box.w - width, w: width } } };
+  } else {
+    layout = { ...layout, content: { ...layout.content, bulletsWithVisualWidth: '47%',
+      visualCard: { x: '55%', y: 2.8, w: '40%', h: 3.1 },
+      libraryImage: { x: 7.44, y: 2.91, w: 5.12, h: 2.88 } } };
+  }
+  const fit = fitSlide(slide, index, originalWriters, { ...theme, layout });
+  if (!fit.body.fits || fit.body.fontSize !== normal.fit.body.fontSize) return normal;
+  return { layout, fit, cardRadius: title ? normal.cardRadius : '5%' };
+}
+
 /**
  * Overflow results by the slide's bullet array, then theme, then the other inputs. The deck selectors keep
  * the same bullet array for a slide until its bullets are edited, so typing in one slide recomputes only that
